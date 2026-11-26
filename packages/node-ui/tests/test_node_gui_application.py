@@ -1,9 +1,8 @@
 """Check GUI assets and the composed Node API."""
 
-from flask_jwt_extended import create_access_token
-
 from fedbiomed.common.constants import NODE_DATA_FOLDER
 from fedbiomed.node.config import node_component
+from flask_jwt_extended import create_access_token
 
 
 def make_app(root, monkeypatch, factory, **kwargs):
@@ -31,3 +30,21 @@ def test_gui_serves_assets_and_api(tmp_path, monkeypatch):
     assert client.get("/main.js").data == b"window.test = true;"
     assert client.get("/build/main.js").status_code == 200
     assert client.get("/api/config/node-id", headers=token(app)).status_code == 200
+
+
+def test_frontend_assets_prefer_the_package(monkeypatch):
+    from fedbiomed_gui.server import application
+
+    monkeypatch.setattr(application.Path, "is_dir", lambda path: True)
+    assert application.frontend_assets() == (
+        application.Path(application.__file__).resolve().parent.parent / "ui/build"
+    )
+
+
+def test_frontend_assets_fall_back_to_the_checkout(monkeypatch):
+    from fedbiomed_gui.server import application
+
+    monkeypatch.setattr(application.Path, "is_dir", lambda path: False)
+    assert application.frontend_assets() == (
+        application.Path(application.__file__).resolve().parents[3] / "ui/build"
+    )
